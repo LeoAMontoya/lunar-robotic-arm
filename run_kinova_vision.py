@@ -1,0 +1,94 @@
+"""Run the Kinova Gen3 model in MuJoCo."""
+
+import argparse
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+
+MODEL_PATH = Path(__file__).resolve().parent / "kinova_gen3" / "scene.xml"
+
+JOINT_NAMES = [
+    "joint_1",
+    "joint_2",
+    "joint_3",
+    "joint_4",
+    "joint_5",
+    "joint_6",
+    "joint_7",
+]
+
+
+def load_model():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(f"Kinova Gen3 model not found: {MODEL_PATH}")
+    return mujoco.MjModel.from_xml_path(str(MODEL_PATH))
+
+
+# ============================================
+# 1. MODEL AND STATE INITIALIZATION
+# ============================================
+
+def initialize_simulation(model):
+    data = mujoco.MjData(model)
+
+    joint_ids = np.array([model.joint(name).id for name in JOINT_NAMES])
+    qpos_ids = model.jnt_qposadr[joint_ids]
+    eef_id = model.site("pinch_site").id
+
+    home_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_KEY, "home")
+    if home_id >= 0:
+        mujoco.mj_resetDataKeyframe(model, data, home_id)
+    else:
+        mujoco.mj_resetData(model, data)
+
+    mujoco.mj_forward(model, data)
+
+    print("Kinova Gen3 initialized")
+    print("Initial joints:", data.qpos[qpos_ids])
+    print("Initial end-effector:", data.site_xpos[eef_id])
+
+    return data, qpos_ids, eef_id
+
+
+# ============================================
+# 2. MUJOCO SIMULATION
+# ============================================
+
+def run_simulation(model, data, steps=None):
+    mujoco.set_mjcb_control(None)
+    mujoco.mj_forward(model, data)
+
+    if steps is not None:
+        for _ in range(steps):
+            mujoco.mj_step(model, data)
+        print(
+            f"Simulated {steps} steps: "
+            f"{model.njnt} joints, {model.nmesh} meshes, "
+            f"{data.time:.3f} s"
+        )
+        return
+
+    from mujoco import viewer
+    viewer.launch(model, data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--steps",
+        type=int,
+        help="Run this many physics steps without opening a viewer.",
+    )
+    args = parser.parse_args()
+    if args.steps is not None and args.steps < 1:
+        parser.error("--steps must be a positive integer")
+
+    model = load_model()
+    data, _, _ = initialize_simulation(model)
+    run_simulation(model, data, steps=args.steps)
+
+
+if __name__ == "__main__":
+    main()
