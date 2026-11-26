@@ -70,7 +70,21 @@ def initialize_simulation(model):
 # ============================================
 
 def run_simulation(model, data, steps=None):
-    mujoco.set_mjcb_control(None)
+    joint_1_actuator_id = mujoco.mj_name2id(
+        model, mujoco.mjtObj.mjOBJ_ACTUATOR, "joint_1"
+    )
+    joint_1 = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "joint_1")
+    joint_1_qpos = model.jnt_qposadr[joint_1]
+    joint_1_dof = model.jnt_dofadr[joint_1]
+
+    def joint_1_control(model, data):
+        target = data.ctrl[joint_1_actuator_id]
+        position_error = target - data.qpos[joint_1_qpos]
+        data.qfrc_applied[joint_1_dof] = (
+            500_000.0 * position_error - 1000.0 * data.qvel[joint_1_dof]
+        )
+
+    mujoco.set_mjcb_control(joint_1_control)
     mujoco.mj_forward(model, data)
 
     if steps is not None:

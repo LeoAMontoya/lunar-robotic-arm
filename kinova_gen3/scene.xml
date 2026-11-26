@@ -1,5 +1,5 @@
 <mujoco model="gen3 scene">
-  <include file="gen3.xml"/>
+  <include file="gen3_robotiq.xml"/>
 
   <statistic meansize="0.05"/>
 
