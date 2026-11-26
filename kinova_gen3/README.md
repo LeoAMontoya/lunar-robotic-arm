@@ -65,6 +65,11 @@ The end effector site should also be shifted by an additional `0.12` to match th
 <site name="pinch_site" pos="0 0 -0.181525" quat="0 1 0 0" group="3"/>
 ```
 
+The included MJCF integrates the Robotiq 2F-85 directly under the bracelet (without the
+base-mount adapter). Its synchronized two-finger linkage is controlled by the
+`fingers_actuator`, using the standard Robotiq control range `0` (open) to `255`
+(closed).
+
 ## License
 
 This model is released under a [BSD-3-Clause License](LICENSE).

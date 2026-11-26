@@ -1,9 +1,8 @@
-"""Run the Kinova Gen3 model in MuJoCo."""
-
 import argparse
 from pathlib import Path
 
 import mujoco
+from mujoco import viewer
 import numpy as np
 
 
@@ -17,6 +16,17 @@ JOINT_NAMES = [
     "joint_5",
     "joint_6",
     "joint_7",
+]
+
+GRIPPER_JOINT_NAMES = [
+    "right_driver_joint",
+    "right_coupler_joint",
+    "right_spring_link_joint",
+    "right_follower_joint",
+    "left_driver_joint",
+    "left_coupler_joint",
+    "left_spring_link_joint",
+    "left_follower_joint",
 ]
 
 
@@ -35,6 +45,8 @@ def initialize_simulation(model):
 
     joint_ids = np.array([model.joint(name).id for name in JOINT_NAMES])
     qpos_ids = model.jnt_qposadr[joint_ids]
+    gripper_joint_ids = np.array([model.joint(name).id for name in GRIPPER_JOINT_NAMES])
+    gripper_qpos_ids = model.jnt_qposadr[gripper_joint_ids]
     eef_id = model.site("pinch_site").id
 
     home_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_KEY, "home")
@@ -47,6 +59,7 @@ def initialize_simulation(model):
 
     print("Kinova Gen3 initialized")
     print("Initial joints:", data.qpos[qpos_ids])
+    print("Initial gripper joints:", data.qpos[gripper_qpos_ids])
     print("Initial end-effector:", data.site_xpos[eef_id])
 
     return data, qpos_ids, eef_id
@@ -70,7 +83,6 @@ def run_simulation(model, data, steps=None):
         )
         return
 
-    from mujoco import viewer
     viewer.launch(model, data)
 
 
@@ -81,12 +93,22 @@ def main():
         type=int,
         help="Run this many physics steps without opening a viewer.",
     )
+    parser.add_argument(
+        "--gripper",
+        choices=("open", "close"),
+        help="Set the Robotiq 2F-85 gripper command before simulation.",
+    )
     args = parser.parse_args()
     if args.steps is not None and args.steps < 1:
         parser.error("--steps must be a positive integer")
 
     model = load_model()
     data, _, _ = initialize_simulation(model)
+    if args.gripper is not None:
+        actuator_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, "fingers_actuator")
+        if actuator_id < 0:
+            parser.error("The loaded model does not contain the Robotiq 2F-85 actuator")
+        data.ctrl[actuator_id] = 0 if args.gripper == "open" else 255
     run_simulation(model, data, steps=args.steps)
 
 
